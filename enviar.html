@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>M3U Player — Enviar lista</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;background:#0c1226;color:#f4f6ff;font-family:"Segoe UI",Arial,sans-serif;
+  padding:22px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:26px}
+.card{background:#131c3d;border:1px solid #26356e;border-radius:18px;padding:20px;
+  display:flex;flex-direction:column;gap:14px}
+.card h2{font-size:19px}
+.hint{color:#aab4d6;font-size:15px;line-height:1.5}
+input[type=text]{width:100%;background:#0d1428;color:#fff;border:2px solid #35509c;
+  border-radius:12px;font-size:17px;padding:15px;font-family:inherit;outline:none}
+button{background:#2ee66b;color:#06280f;border:0;border-radius:999px;font-size:18px;
+  font-weight:800;padding:16px;cursor:pointer;font-family:inherit;width:100%}
+button:disabled{opacity:.45}
+#status{display:flex;align-items:center;gap:10px;font-size:16px;color:#aab4d6}
+#dot{width:12px;height:12px;border-radius:50%;background:#ffd23f;flex:0 0 auto}
+#dot.ok{background:#2ee66b}#dot.err{background:#ff375f}
+#bar-wrap{display:none;background:#0d1428;border-radius:999px;height:16px;overflow:hidden}
+#bar{height:100%;width:0;background:#2ee66b;transition:width .2s}
+#join{display:none;flex-direction:column;gap:14px}
+</style>
+</head>
+<body>
+<h1>📺 M3U Player</h1>
+<div id="status"><span id="dot"></span><span id="status-text">Conectando…</span></div>
+
+<div class="card" id="join">
+  <h2>Código da sala</h2>
+  <p class="hint">Digite o código que aparece na TV (ou leia o QR code com a câmera).</p>
+  <input type="text" id="room" maxlength="10" placeholder="CÓDIGO" style="text-transform:uppercase;letter-spacing:3px;text-align:center">
+  <button id="go">Conectar</button>
+</div>
+
+<div id="main" style="display:none;flex-direction:column;gap:18px">
+  <div class="card">
+    <h2>🔗 Enviar o link da lista</h2>
+    <input type="text" id="name" placeholder="Nome da lista (ex.: Minha lista)">
+    <input type="text" id="url" placeholder="https://…/lista.m3u" inputmode="url">
+    <button id="send-url">Enviar link para a TV</button>
+  </div>
+  <div class="card">
+    <h2>📄 Enviar o arquivo .m3u</h2>
+    <p class="hint">Se o link não baixar na TV, baixe o arquivo da lista no celular e envie por aqui — ele vai direto, sem passar por servidor de lista.</p>
+    <input type="file" id="file" accept=".m3u,.m3u8,text/plain" style="font-size:16px">
+    <div id="bar-wrap"><div id="bar"></div></div>
+    <button id="send-file" disabled>Enviar arquivo para a TV</button>
+  </div>
+  <p class="hint">Sua lista vai só para a sua TV, por uma sala com código aleatório. Não compartilhe o código com quem não deve controlar o aparelho.</p>
+</div>
+
+<script>
+/* Mini cliente MQTT 3.1.1 sobre WebSocket (QoS 0), sem dependencias.
+   Usado pela TV e pelo celular para trocar os comandos do controle. */
+(function (global) {
+  "use strict";
+  function utf8Encode(str) {
+    var s = unescape(encodeURIComponent(str)), out = [];
+    for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i) & 0xff);
+    return out;
+  }
+  function utf8Decode(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+  }
+  function encLen(n) {
+    var out = [];
+    do { var b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; out.push(b); } while (n > 0);
+    return out;
+  }
+  function encStr(str) {
+    var b = utf8Encode(str);
+    return [Math.floor(b.length / 256), b.length % 256].concat(b);
+  }
+  function packet(type, body) {
+    return new Uint8Array([type].concat(encLen(body.length)).concat(body));
+  }
+
+  function MiniMQTT(opts) {
+    this.brokers = opts.brokers;
+    this.clientId = opts.clientId;
+    this.onMessage = opts.onMessage || function () {};
+    this.onState = opts.onState || function () {};
+    this.topics = [];
+    this.brokerIdx = 0;
+    this.ws = null;
+    this.connected = false;
+    this.closed = false;
+    this.buf = new Uint8Array(0);
+    this.pingTimer = null;
+    this.reconnectTimer = null;
+    this.backoff = 1000;
+  }
+  MiniMQTT.prototype.connect = function () {
+    var self = this;
+    if (this.closed) return;
+    var url = this.brokers[this.brokerIdx % this.brokers.length];
+    this.onState("connecting", url);
+    var ws;
+    try { ws = new WebSocket(url, "mqtt"); } catch (e) { this.scheduleReconnect(); return; }
+    this.ws = ws;
+    ws.binaryType = "arraybuffer";
+    ws.onopen = function () {
+      var body = encStr("MQTT").concat([4, 0x02, 0, 30]).concat(encStr(self.clientId));
+      ws.send(packet(0x10, body));
+    };
+    ws.onmessage = function (ev) { self.feed(new Uint8Array(ev.data)); };
+    ws.onclose = function () {
+      var was = self.connected;
+      self.connected = false;
+      self.stopPing();
+      if (!self.closed) { self.onState(was ? "disconnected" : "error", url); self.scheduleReconnect(); }
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  };
+  MiniMQTT.prototype.scheduleReconnect = function () {
+    var self = this;
+    if (this.closed || this.reconnectTimer) return;
+    this.brokerIdx++;
+    this.reconnectTimer = setTimeout(function () {
+      self.reconnectTimer = null;
+      self.connect();
+    }, this.backoff);
+    this.backoff = Math.min(this.backoff * 1.6, 15000);
+  };
+  MiniMQTT.prototype.startPing = function () {
+    var self = this;
+    this.stopPing();
+    this.pingTimer = setInterval(function () {
+      if (self.ws && self.ws.readyState === 1) self.ws.send(packet(0xc0, []));
+    }, 20000);
+  };
+  MiniMQTT.prototype.stopPing = function () {
+    if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
+  };
+  MiniMQTT.prototype.feed = function (data) {
+    var merged = new Uint8Array(this.buf.length + data.length);
+    merged.set(this.buf); merged.set(data, this.buf.length);
+    this.buf = merged;
+    while (this.buf.length >= 2) {
+      var mult = 1, len = 0, pos = 1, digit;
+      do {
+        if (pos >= this.buf.length) return;
+        digit = this.buf[pos++];
+        len += (digit & 0x7f) * mult;
+        mult *= 128;
+      } while (digit & 0x80);
+      if (this.buf.length < pos + len) return;
+      var type = this.buf[0] & 0xf0;
+      var body = this.buf.slice(pos, pos + len);
+      this.buf = this.buf.slice(pos + len);
+      this.handle(type, body);
+    }
+  };
+  MiniMQTT.prototype.handle = function (type, body) {
+    if (type === 0x20) { /* CONNACK */
+      if (body.length >= 2 && body[1] === 0) {
+        this.connected = true;
+        this.backoff = 1000;
+        this.startPing();
+        for (var i = 0; i < this.topics.length; i++) this.sendSubscribe(this.topics[i]);
+        this.onState("connected");
+      } else if (this.ws) this.ws.close();
+    } else if (type === 0x30) { /* PUBLISH */
+      if (body.length < 2) return;
+      var tlen = body[0] * 256 + body[1];
+      var topic = utf8Decode(body.slice(2, 2 + tlen));
+      var payload = utf8Decode(body.slice(2 + tlen));
+      this.onMessage(topic, payload);
+    }
+  };
+  MiniMQTT.prototype.sendSubscribe = function (topic) {
+    if (!this.ws || this.ws.readyState !== 1) return;
+    var body = [0, 1].concat(encStr(topic)).concat([0]);
+    this.ws.send(packet(0x82, body));
+  };
+  MiniMQTT.prototype.subscribe = function (topic) {
+    if (this.topics.indexOf(topic) === -1) this.topics.push(topic);
+    if (this.connected) this.sendSubscribe(topic);
+  };
+  MiniMQTT.prototype.publish = function (topic, payload) {
+    if (!this.connected || !this.ws || this.ws.readyState !== 1) return false;
+    var body = encStr(topic).concat(utf8Encode(payload));
+    this.ws.send(packet(0x30, body));
+    return true;
+  };
+  MiniMQTT.prototype.close = function () {
+    this.closed = true;
+    this.stopPing();
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    if (this.ws) try { this.ws.close(); } catch (e) {}
+  };
+  global.MiniMQTT = MiniMQTT;
+})(window);
+
+</script>
+<script>
+(function () {
+  "use strict";
+  var BROKERS = ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+  var PREFIX = "m3uale/v1";
+  var params = new URLSearchParams(location.search);
+  var room = (params.get("sala") || params.get("room") || "").toUpperCase().trim();
+  var statusText = document.getElementById("status-text");
+  var dot = document.getElementById("dot");
+  function setStatus(kind, text) { dot.className = kind; statusText.textContent = text; }
+  if (!room) {
+    document.getElementById("join").style.display = "flex";
+    setStatus("", "Aguardando o código da sala");
+    document.getElementById("go").addEventListener("click", function () {
+      var v = document.getElementById("room").value.toUpperCase().trim();
+      if (v) location.search = "?sala=" + encodeURIComponent(v);
+    });
+    return;
+  }
+  document.getElementById("main").style.display = "flex";
+  var topicIn = PREFIX + "/" + room + "/in";
+  var topicSt = PREFIX + "/" + room + "/st";
+  var tvSeen = 0, ackWaiter = null, doneWaiter = null;
+  var mqtt = new MiniMQTT({
+    brokers: BROKERS,
+    clientId: "m3uale-phone-" + room + "-" + Math.floor(Math.random() * 1e6),
+    onState: function (state) {
+      if (state === "connected") {
+        setStatus("", "Procurando a TV…");
+        mqtt.publish(topicIn, JSON.stringify({ t: "hi" }));
+        setTimeout(function () { mqtt.publish(topicIn, JSON.stringify({ t: "hi" })); }, 1200);
+      } else if (state === "connecting") setStatus("", "Conectando…");
+      else setStatus("err", "Sem conexão");
+    },
+    onMessage: function (topic, payload) {
+      if (topic !== topicSt) return;
+      var msg;
+      try { msg = JSON.parse(payload); } catch (e) { return; }
+      tvSeen = Date.now();
+      if (msg.t === "st") setStatus("ok", "Conectado à TV ✓");
+      else if (msg.t === "ack" && ackWaiter && msg.i === ackWaiter.i) {
+        var w = ackWaiter; ackWaiter = null; w.resolve();
+      } else if (msg.t === "done" && doneWaiter) {
+        var d = doneWaiter; doneWaiter = null; d();
+      }
+    }
+  });
+  mqtt.subscribe(topicSt);
+  mqtt.connect();
+  setInterval(function () {
+    if (mqtt.connected) mqtt.publish(topicIn, JSON.stringify({ t: "p" }));
+    if (tvSeen && Date.now() - tvSeen > 15000) setStatus("", "Procurando a TV…");
+  }, 4000);
+
+  document.getElementById("send-url").addEventListener("click", function () {
+    var url = document.getElementById("url").value.trim();
+    var name = document.getElementById("name").value.trim() || "Minha lista";
+    if (!url) { setStatus("err", "Cole o link da lista primeiro"); return; }
+    mqtt.publish(topicIn, JSON.stringify({ t: "url", name: name, url: url }));
+    setStatus("ok", "Link enviado! A TV está baixando a lista…");
+  });
+
+  var fileInput = document.getElementById("file");
+  var sendBtn = document.getElementById("send-file");
+  fileInput.addEventListener("change", function () {
+    sendBtn.disabled = !fileInput.files.length;
+  });
+  function waitAck(i) {
+    return new Promise(function (resolve, reject) {
+      ackWaiter = { i: i, resolve: resolve };
+      setTimeout(function () {
+        if (ackWaiter && ackWaiter.i === i) { ackWaiter = null; reject(new Error("timeout")); }
+      }, 8000);
+    });
+  }
+  sendBtn.addEventListener("click", function () {
+    var file = fileInput.files[0];
+    if (!file) return;
+    sendBtn.disabled = true;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || "");
+      var CHUNK = 12000;
+      var chunks = [];
+      for (var i = 0; i < text.length; i += CHUNK) chunks.push(text.slice(i, i + CHUNK));
+      if (!chunks.length) chunks = [""];
+      var barWrap = document.getElementById("bar-wrap");
+      var bar = document.getElementById("bar");
+      barWrap.style.display = "block";
+      setStatus("", "Enviando " + file.name + "…");
+      (async function () {
+        try {
+          mqtt.publish(topicIn, JSON.stringify({ t: "file-start", name: file.name, chunks: chunks.length }));
+          await waitAck(-1);
+          for (var i = 0; i < chunks.length; i++) {
+            var tries = 0;
+            while (true) {
+              mqtt.publish(topicIn, JSON.stringify({ t: "chunk", i: i, data: chunks[i] }));
+              try { await waitAck(i); break; }
+              catch (e) { if (++tries >= 4) throw e; }
+            }
+            bar.style.width = Math.round((i + 1) / chunks.length * 100) + "%";
+            setStatus("", "Enviando… " + (i + 1) + "/" + chunks.length);
+          }
+          var done = new Promise(function (resolve) { doneWaiter = resolve; });
+          mqtt.publish(topicIn, JSON.stringify({ t: "file-end" }));
+          await Promise.race([done, new Promise(function (r) { setTimeout(r, 6000); })]);
+          setStatus("ok", "✅ Lista enviada! Veja os canais na TV.");
+        } catch (e) {
+          setStatus("err", "⚠️ Falhou no envio. Confira se a TV está no app e tente de novo.");
+        }
+        sendBtn.disabled = false;
+      })();
+    };
+    reader.readAsText(file);
+  });
+})();
+</script>
+</body>
+</html>
