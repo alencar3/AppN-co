@@ -5,6 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Game Ale</title>
+<script>
+/* Atualizacao automatica: ao abrir, confere se ha versao nova do jogo
+   no servidor e recarrega sozinho, sem limpar dados e sem perder o
+   progresso salvo. Roda uma vez por abertura. */
+var GAME_VER = "2026-12-28-2";
+(function () {
+  try {
+    if (location.protocol.indexOf("http") !== 0) return;
+    var prev = localStorage.getItem("gameale_ver");
+    if (prev && prev !== GAME_VER) {
+      window.addEventListener("load", function () {
+        var d = document.createElement("div");
+        d.textContent = "♻️ Jogo atualizado!";
+        d.style.cssText = "position:fixed;left:50%;bottom:24px;" +
+          "transform:translateX(-50%);z-index:9999;background:rgba(10,16,34,.92);" +
+          "color:#fff;font:700 16px Arial,sans-serif;padding:12px 20px;" +
+          "border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.4)";
+        document.body.appendChild(d);
+        setTimeout(function () { d.remove(); }, 4000);
+      });
+    }
+    localStorage.setItem("gameale_ver", GAME_VER);
+    if (sessionStorage.getItem("gameale_checked")) return;
+    sessionStorage.setItem("gameale_checked", "1");
+    var url = location.href.split("?")[0].split("#")[0];
+    fetch(url + "?check=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var m = html.match(/GAME_VER\s*=\s*"([^"]+)"/);
+        if (m && m[1] !== GAME_VER) {
+          if (window.caches && caches.keys)
+            caches.keys().then(function (ks) {
+              ks.forEach(function (k) { caches.delete(k); });
+            });
+          location.replace(url + "?v=" + m[1]);
+        }
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
+
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
