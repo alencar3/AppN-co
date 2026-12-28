@@ -38,6 +38,7 @@
   #bP,#bM{top:2%;bottom:auto;transform:translateX(-50%);width:7%;font-size:clamp(14px,2.5vw,26px);pointer-events:auto;cursor:pointer}
   #bP{left:45.5%}#bM{left:54.5%}
   #msg{position:absolute;left:0;right:0;top:28%;text-align:center;font-size:clamp(20px,4vw,44px);font-weight:800;text-shadow:3px 3px 0 #000;pointer-events:none;opacity:0;transition:opacity .3s}
+
 </style>
 <style>
 /* ===== carcaca Game Boy (igual ao Game Ale) ===== */
@@ -80,7 +81,7 @@ body{display:flex;flex-direction:column;align-items:center;
 </style>
 
 <script>
-var GAME_VER = "2026-12-28-3";
+var GAME_VER = "2026-12-28-4";
 (function(){try{
  if(location.protocol.indexOf("http")!==0)return;
  if(sessionStorage.getItem("sb_checked"))return;
@@ -94,6 +95,21 @@ var GAME_VER = "2026-12-28-3";
   .catch(function(){});
 }catch(e){}})();
 </script>
+
+<style>
+@media (orientation:landscape){
+ #gb-title,#gb-sub,#gb-cred{display:none!important}
+ body{justify-content:center}
+ #bz{width:min(calc(100vw - 330px),calc(100vh * 16 / 10.8))!important;margin:0 auto}
+ #gb-ctl{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);
+  width:100vw;padding:0 18px;pointer-events:none;z-index:50}
+ #gb-ctl button{pointer-events:auto}
+ #gb-ss{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);
+  padding:0;z-index:50}
+ .box h1{font-size:22px!important}
+ #grid{width:46vw!important}
+}
+</style>
 </head>
 <body><div id="gb-title">SUPER BROS 50</div><div id="bz">
 <div id="wrap">
