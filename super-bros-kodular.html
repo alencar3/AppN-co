@@ -79,6 +79,21 @@ body{display:flex;flex-direction:column;align-items:center;
  color:#3a8a6e;letter-spacing:3px;text-align:center;line-height:2}
 </style>
 
+<script>
+var GAME_VER = "2026-12-28-2";
+(function(){try{
+ if(location.protocol.indexOf("http")!==0)return;
+ if(sessionStorage.getItem("sb_checked"))return;
+ sessionStorage.setItem("sb_checked","1");
+ var url=location.href.split("?")[0].split("#")[0];
+ fetch(url+"?check="+Date.now(),{cache:"no-store"})
+  .then(function(r){return r.ok?r.text():null;})
+  .then(function(html){if(!html)return;
+   var m=html.match(/GAME_VER\s*=\s*"([^"]+)"/);
+   if(m&&m[1]!==GAME_VER)location.replace(url+"?v="+m[1]);})
+  .catch(function(){});
+}catch(e){}})();
+</script>
 </head>
 <body><div id="gb-title">SUPER BROS 50</div><div id="bz">
 <div id="wrap">
