@@ -81,11 +81,10 @@ body{display:flex;flex-direction:column;align-items:center;
 </style>
 
 <script>
-var GAME_VER = "2026-12-28-6";
+var GAME_VER = "2026-12-28-7";
 (function(){try{
  if(location.protocol.indexOf("http")!==0)return;
- if(location.search.indexOf("v=")>=0 &&
-    location.search.indexOf(GAME_VER)>=0)return;
+
  var url=location.href.split("?")[0].split("#")[0];
  fetch(url+"?check="+Date.now(),{cache:"no-store"})
   .then(function(r){return r.ok?r.text():null;})
