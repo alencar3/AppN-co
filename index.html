@@ -764,18 +764,18 @@ function dFrog(x,y,fr,sq){if(sq){X.fillStyle='#A0FF00';X.fillRect(x+1,y+6,12,4);
 
 function dHr(x,y,f,fr,jp){X.save();X.translate(x+5,y);X.scale(f,1);X.translate(-5,0);X.fillStyle='#E40000';X.fillRect(1,0,8,3);X.fillRect(0,2,10,2);X.fillStyle='#FCA044';X.fillRect(1,4,8,4);X.fillStyle='#FFF';X.fillRect(6,5,2,2);X.fillStyle='#000';X.fillRect(7,5,1,2);X.fillStyle='#6B3300';X.fillRect(3,7,6,1);X.fillStyle='#E40000';X.fillRect(0,8,10,2);X.fillStyle='#2020C0';X.fillRect(0,10,10,2);if(jp){X.fillStyle='#8B4513';X.fillRect(0,12,4,2);X.fillRect(6,12,4,2)}else if(fr===1){X.fillStyle='#8B4513';X.fillRect(-1,12,4,2);X.fillRect(7,12,4,2)}else if(fr===2){X.fillStyle='#8B4513';X.fillRect(2,12,3,2);X.fillRect(5,12,3,2)}else{X.fillStyle='#8B4513';X.fillRect(1,12,3,2);X.fillRect(6,12,3,2)}X.restore()}
 function dFl(fx){var pt=30;X.fillStyle='#888';X.fillRect(fx+6,pt,2,GY-pt);X.fillStyle='#FDB813';X.beginPath();X.arc(fx+7,pt-3,3,0,Math.PI*2);X.fill();var w=Math.sin(tk*.06)*2;X.fillStyle='#00A800';X.beginPath();X.moveTo(fx+8,pt+1);X.lineTo(fx+20+w,pt+8);X.lineTo(fx+8,pt+16);X.fill();X.fillStyle='#FDB813';X.font='5px "Press Start 2P"';X.textAlign='center';X.fillText('*',fx+14+w*.5,pt+12)}
-function dHUD(){X.fillStyle='rgba(0,0,0,.3)';X.fillRect(0,0,VW,12);X.fillStyle='#FFF';X.font='5px "Press Start 2P"';X.textAlign='left';X.fillText('x'+lv_cnt,8,9);X.fillStyle='#FDB813';X.fillText('*'+String(cc).padStart(2,'0'),32,9);X.fillStyle='#FFD700';X.fillText('>'+String(pl.ammo).padStart(2,'0'),52,9);X.fillStyle='#FFF';X.textAlign='center';X.fillText(String(score).padStart(6,'0'),95,9);X.fillStyle='#AAA';X.textAlign='right';X.fillText((curLevel+1)+'/50',155,9)}
+function dHUD(){X.fillStyle='rgba(0,0,0,.3)';X.fillRect(0,0,VW,12);X.fillStyle='#FFF';X.font='5px "Press Start 2P"';X.textAlign='left';X.fillText('x'+lv_cnt,20,9);X.fillStyle='#FDB813';X.fillText('*'+String(cc).padStart(2,'0'),44,9);X.fillStyle='#FFD700';X.fillText('>'+String(pl.ammo).padStart(2,'0'),64,9);X.fillStyle='#FFF';X.textAlign='center';X.fillText(String(score).padStart(6,'0'),104,9);X.fillStyle='#AAA';X.textAlign='right';X.fillText((curLevel+1)+'/50',155,9)}
 
 function dMenu(){
 X.fillStyle='rgba(0,0,0,.55)';X.fillRect(0,0,VW,VH);
-X.fillStyle='#FDB813';X.font='10px "Press Start 2P"';X.textAlign='center';X.fillText('GAME',VW/2,36);X.fillText('ALE',VW/2,52);
-X.fillStyle='#FFF';X.font='5px "Press Start 2P"';X.fillText('50 FASES',VW/2,68);
-dHr(VW/2-5,78,1,0,false);
+X.fillStyle='#FDB813';X.font='10px "Press Start 2P"';X.textAlign='center';X.fillText('GAME',VW/2,30);X.fillText('ALE',VW/2,46);
+X.fillStyle='#FFF';X.font='5px "Press Start 2P"';X.fillText('50 FASES',VW/2,60);
+dHr(VW/2-5,66,1,0,false);
 var comp=0;for(var i=0;i<50;i++)if(MN[i].c)comp++;
-X.fillStyle='#AAA';X.font='4px "Press Start 2P"';X.fillText('PROGRESSO: '+comp+'/50',VW/2,96);
-if(comp>0){X.fillStyle='#00D800';X.font='4px "Press Start 2P"';X.fillText('SALVO OK',VW/2,106)}
+X.fillStyle='#AAA';X.font='4px "Press Start 2P"';X.fillText('PROGRESSO: '+comp+'/50',VW/2,88);
+if(comp>0){X.fillStyle='#00D800';X.font='4px "Press Start 2P"';X.fillText('SALVO OK',VW/2,97)}
 var bk=Math.sin(tk*.06)>0;
-if(bk){X.fillStyle='#FFF';X.font='6px "Press Start 2P"';X.fillText('START: MAPA',VW/2,124);X.font='4px "Press Start 2P"';X.fillText('D-PAD: NAVEGAR',VW/2,138);X.fillText('A: SELECIONAR',VW/2,148)}}
+if(bk){X.fillStyle='#FFF';X.font='6px "Press Start 2P"';X.fillText('START: MAPA',VW/2,112);X.font='4px "Press Start 2P"';X.fillText('D-PAD: NAVEGAR',VW/2,124);X.fillText('A: SELECIONAR',VW/2,134)}}
 
 function dMapScr(){
 X.fillStyle='#4A8B3F';X.fillRect(0,0,VW,VH);
@@ -794,7 +794,7 @@ if(MN[mapCur].u){X.fillStyle='#FFF';X.font='5px "Press Start 2P"';X.textAlign='c
 else{X.fillStyle='#888';X.font='5px "Press Start 2P"';X.textAlign='center';X.fillText('BLOQUEADO',VW/2,VH-4)}
 var comp=0;for(var i=0;i<50;i++)if(MN[i].c)comp++;
 X.fillStyle='rgba(0,0,0,.25)';X.fillRect(0,13,VW,10);X.fillStyle='#AAA';X.font='4px "Press Start 2P"';X.textAlign='left';X.fillText('COMPLETAS: '+comp+'/50',4,21);
-if(MN[mapCur].u&&Math.sin(tk*.06)>0){X.fillStyle='rgba(0,0,0,.3)';X.fillRect(28,VH-28,104,12);X.fillStyle='#FDB813';X.font='4px "Press Start 2P"';X.textAlign='center';X.fillText('A/START: JOGAR',80,VH-20)}}
+if(MN[mapCur].u&&Math.sin(tk*.06)>0){X.fillStyle='rgba(0,0,0,.3)';X.fillRect(28,VH-30,104,12);X.fillStyle='#FDB813';X.font='4px "Press Start 2P"';X.textAlign='center';X.fillText('A/START: JOGAR',80,VH-22)}}
 
 function dPause(){X.fillStyle='rgba(0,0,0,.6)';X.fillRect(0,0,VW,VH);X.fillStyle='#FFF';X.font='9px "Press Start 2P"';X.textAlign='center';X.fillText('PAUSADO',VW/2,VH/2-16);var bk=Math.sin(tk*.06)>0;if(bk){X.fillStyle='#FDB813';X.font='5px "Press Start 2P"';X.fillText('START/SELECT:',VW/2,VH/2+4);X.fillText('CONTINUAR',VW/2,VH/2+16)}}
 
