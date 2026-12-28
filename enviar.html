@@ -106,6 +106,14 @@ button:disabled{opacity:.45}
     try { ws = new WebSocket(url, "mqtt"); } catch (e) { this.scheduleReconnect(); return; }
     this.ws = ws;
     ws.binaryType = "arraybuffer";
+    /* servidor que nao responde nao pode travar a conexao:
+       desiste em 6s e tenta o proximo */
+    var connectTimer = setTimeout(function () {
+      if (!self.connected) { try { ws.close(); } catch (e) {} }
+    }, 6000);
+    ws.addEventListener("close", function () {
+      clearTimeout(connectTimer);
+    });
     ws.onopen = function () {
       var body = encStr("MQTT").concat([4, 0x02, 0, 30]).concat(encStr(self.clientId));
       ws.send(packet(0x10, body));
@@ -127,7 +135,7 @@ button:disabled{opacity:.45}
       self.reconnectTimer = null;
       self.connect();
     }, this.backoff);
-    this.backoff = Math.min(this.backoff * 1.6, 15000);
+    this.backoff = Math.min(this.backoff * 1.6, 5000);
   };
   MiniMQTT.prototype.startPing = function () {
     var self = this;
@@ -252,7 +260,7 @@ button:disabled{opacity:.45}
   setInterval(function () {
     if (mqtt.connected) mqtt.publish(topicIn, JSON.stringify({ t: "p" }));
     if (tvSeen && Date.now() - tvSeen > 15000) setStatus("", "Procurando a TV…");
-  }, 4000);
+  }, 2000);
 
   document.getElementById("send-url").addEventListener("click", function () {
     var url = document.getElementById("url").value.trim();
