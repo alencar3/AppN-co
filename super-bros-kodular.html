@@ -81,11 +81,11 @@ body{display:flex;flex-direction:column;align-items:center;
 </style>
 
 <script>
-var GAME_VER = "2026-12-28-4";
+var GAME_VER = "2026-12-28-5";
 (function(){try{
  if(location.protocol.indexOf("http")!==0)return;
- if(sessionStorage.getItem("sb_checked"))return;
- sessionStorage.setItem("sb_checked","1");
+ if(location.search.indexOf("v=")>=0 &&
+    location.search.indexOf(GAME_VER)>=0)return;
  var url=location.href.split("?")[0].split("#")[0];
  fetch(url+"?check="+Date.now(),{cache:"no-store"})
   .then(function(r){return r.ok?r.text():null;})
@@ -649,6 +649,31 @@ function loop(t){requestAnimationFrame(loop);let d=(t-last)/1000;last=t;if(d>0.1
 addEventListener('beforeunload',()=>{if(score>progress.hi)progress.hi=score;save();});
 loadLevel(Math.min(progress.unlocked,50));showMenu();
 requestAnimationFrame(loop);
+</script>
+
+<style>
+body.landscape #gb-title,body.landscape #gb-sub,body.landscape #gb-cred{display:none!important}
+body.landscape{justify-content:center}
+body.landscape #bz{width:min(calc(100vw - 330px),calc(100vh * 16 / 10.8))!important;margin:0 auto}
+body.landscape #gb-ctl{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);
+ width:100vw;padding:0 18px;pointer-events:none;z-index:50}
+body.landscape #gb-ctl button{pointer-events:auto}
+body.landscape #gb-ss{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);padding:0;z-index:50}
+body.landscape .box h1{font-size:22px!important}
+body.landscape #grid{width:46vw!important}
+</style>
+<script>
+(function(){
+  function orient(){
+    document.body.classList.toggle("landscape",
+      window.innerWidth > window.innerHeight);
+  }
+  window.addEventListener("resize", orient);
+  window.addEventListener("orientationchange", function(){
+    setTimeout(orient, 150);
+  });
+  orient();
+})();
 </script>
 </body>
 </html>
