@@ -179,7 +179,7 @@ function genLevel(n){
   }else{ // buraco
    const gw=ri(3,4+(b>=4?1:0));const gs=x; // buraco de 3 a 5 blocos: todos cabem no pulo normal
    for(let i=0;i<gw&&x<endFlat;i++)top[x++]=-1;
-   for(let i=0;i<gw;i++)C.push({x:(gs+i)*T+8,y:(10-Math.sin(i/Math.max(1,gw-1)*Math.PI)*2)*T});
+   for(let i=0;i<gw;i+=2)C.push({x:(gs+i)*T+8,y:(10-Math.sin(i/Math.max(1,gw-1)*Math.PI)*2)*T});
    for(let i=0;i<5&&x<endFlat;i++)top[x++]=12;ct=12;
   }
  }
@@ -192,7 +192,7 @@ function genLevel(n){
   const L=ri(3,6),row=Math.max(3,t-ri(3,4));let ok=true;
   for(let i=0;i<L;i++){const c=x+i;if(c>=cols-12||!clear(c,row)){ok=false;break;}}
   if(!ok){x+=2;continue;}
-  for(let i=0;i<L;i++){const c=x+i;g[row][c]=6;if(rnd()<0.6&&g[row-1][c]===0)C.push({x:c*T+8,y:(row-1)*T+8});}
+  for(let i=0;i<L;i++){const c=x+i;g[row][c]=6;if(rnd()<0.3&&g[row-1][c]===0)C.push({x:c*T+8,y:(row-1)*T+8});}
   x+=L+ri(3,7);}
  // blocos de tijolo e ?
  for(let x=12;x<cols-14;){const t=top[x];if(t<0||rnd()<0.5){x+=2;continue;}
@@ -213,7 +213,7 @@ function genLevel(n){
    for(let i=0;i<L;i++){const c=x+i;if(c>=cols-14||top[c]!==t||g[t-1][c]||top[c+3]<0){ok=false;break;}}
    if(ok){for(let i=0;i<L;i++)g[t-1][x+i]=5;x+=L+2;}}}
  // moedas no chão
- for(let x=8;x<cols-12;x++){const t=top[x];if(t<0)continue;if(g[t-1][x])continue;if(rnd()<0.07)C.push({x:x*T+8,y:t*T-28});}
+ for(let x=8;x<cols-12;x++){const t=top[x];if(t<0)continue;if(g[t-1][x])continue;if(rnd()<0.035)C.push({x:x*T+8,y:t*T-28});}
  // checkpoint
  let cp=Math.floor(cols/2);while(cp<cols-14&&(top[cp]<0||g[top[cp]-1][cp]===5))cp++;
  for(let c=cp-4;c<=cp+4;c++)if(c>0&&c<cols&&top[c]>=0){if(g[top[c]-1][c]===5)g[top[c]-1][c]=0;for(let r=Math.max(0,top[c]-7);r<top[c];r++)if(g[r][c]===2)g[r][c]=0;}
@@ -225,7 +225,7 @@ function genLevel(n){
   [8,9,10,11].every(d=>top[c+d]>=0&&g[top[c+d]-1][c+d]!==5); // pouso seguro do salto do trampolim
  const putSpring=c=>{if(springs.length>=springCap||!canSpring(c))return false;
   g[11][c]=7;springs.push(c);
-  for(let i=1;i<=4;i++)C.push({x:c*T+8,y:12*T-70-i*75}); // moedas no alto do salto
+  for(let i=1;i<=4;i+=2)C.push({x:c*T+8,y:12*T-70-i*75}); // moedas no alto do salto
   return true;};
  for(let c=0;c<cols;){if(top[c]>=0){c++;continue;}const gs=c;while(c<cols&&top[c]<0)c++;
   if(c-gs>=5&&rnd()<0.65)putSpring(gs-2);}
@@ -252,7 +252,7 @@ function genLevel(n){
   MV.push({axis,x0,y0,x:x0+(axis==='h'?Math.sin(ph)*range:0),y:y0+(axis==='v'?Math.sin(ph)*range:0),
    w,h,range,sp:0.75+rnd()*0.4,ph,t:0,dx:0,dy:0});
   moverCols.push(c);
-  for(let i=-1;i<=1;i++)C.push({x:c*T+8+i*T,y:y0-52}); // moedas sobre a plataforma
+  for(let i=-1;i<=1;i+=2)C.push({x:c*T+8+i*T,y:y0-52}); // moedas sobre a plataforma
   return true;};
  for(let c=0;c<cols;){if(top[c]>=0){c++;continue;}const gs=c;while(c<cols&&top[c]<0)c++;
   const gw=c-gs;
