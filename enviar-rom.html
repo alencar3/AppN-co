@@ -184,9 +184,9 @@ button{margin-top:20px;width:100%;padding:18px;font-size:20px;font-weight:bold;
 <script>
 (function () {
   "use strict";
-  var BROKERS = ["wss://broker.emqx.io:8084/mqtt",
-    "wss://broker.hivemq.com:8884/mqtt",
-    "wss://test.mosquitto.org:8081/mqtt"];
+  /* um servidor so: TV e celular precisam cair no mesmo,
+     e os outros dois estao fora do ar */
+  var BROKERS = ["wss://broker.emqx.io:8084/mqtt"];
   var params = new URLSearchParams(location.search);
   var room = (params.get("sala") || "").toUpperCase().trim();
   var statusEl = document.getElementById("status");
