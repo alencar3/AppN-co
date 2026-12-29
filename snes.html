@@ -19,7 +19,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#14142a;color:#f4f6f
 </head>
 <body>
 <div id="menu">
-  <h1>🎮 SNES TV <span style="font-size:24px;color:#8a94c8">navegador</span></h1>
+  <h1>🎮 SNES TV <span style="font-size:24px;color:#8a94c8">navegador v2</span></h1>
   <p>Aponte a câmera do celular para o QR code e envie o arquivo do jogo
      (<b>.smc</b> ou <b>.sfc</b>) direto pra TV.</p>
   <p>Controle Bluetooth: direcional anda · A/B/X/Y · L/R · Start/Select.
@@ -2539,7 +2539,8 @@ var qrcode = function() {
     setStatus("Abrindo " + name + "…");
     diag("Carregando o emulador… WebAssembly: " +
       (typeof WebAssembly !== "undefined" ? "sim" : "NÃO") +
-      " · jogo: " + Math.round(bytes.length / 1024) + " KB");
+      " · jogo: " + Math.round(bytes.length / 1024) + " KB · " +
+      navigator.userAgent);
     setTimeout(function () {
       var el = document.getElementById("diag");
       if (el && el.textContent.indexOf("Carregando") === 0)
@@ -2557,6 +2558,7 @@ var qrcode = function() {
     window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
     window.EJS_startOnLoaded = true;
     window.EJS_threads = false;
+    window.EJS_forceLegacyCores = true;
     window.EJS_onGameStart = function () { diag(""); };
     var s = document.createElement("script");
     s.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
