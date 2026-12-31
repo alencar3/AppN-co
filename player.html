@@ -342,7 +342,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.5</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.6</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -378,7 +378,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
     <header id="topbar">
       <div class="searchbox">
         <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-1 1l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
-        <input id="searchInput" type="text" placeholder="Buscar canais, filmes, séries…" autocomplete="off">
+        <input id="searchInput" type="text" placeholder="Buscar canais, filmes, séries… (v1.6)" autocomplete="off">
       </div>
       <button id="btnListaTop" title="Trocar lista">
         <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
@@ -937,6 +937,8 @@ function doSearch() {
 /* ================= player ================= */
 function playChannel(list, idx) {
   if (!list || idx < 0 || idx >= list.length) return;
+  if (S._closedAt && Date.now() - S._closedAt < 800 &&
+      $('player').className.indexOf('hidden') >= 0) return; /* toque que fechou nao reabre */
   S.playList = list;
   S.playIdx = idx;
   S.cur = list[idx];
@@ -958,6 +960,8 @@ function openPlayer() {
 }
 function closePlayer() {
   clearTimeout(S._barTimer); S._barTimer = 0;
+  S._closedAt = Date.now();
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   stopStream();
   $('player').className = 'hidden';
   S.cur = null;
@@ -1051,13 +1055,13 @@ function attempt(url, isRetry) {
   var attemptId = S._attemptId;
   var cfg = bufferCfg();
   function ok() {
-    if (done) return; done = true; connected = true;
+    if (done || attemptId !== S._attemptId) return; done = true; connected = true;
     clearTimeout(watchdog);
     hideError();
     if (!S._preloading) showLoading(false);
   }
   function fail(msg) {
-    if (done) return; done = true;
+    if (done || attemptId !== S._attemptId) return; done = true;
     clearTimeout(watchdog);
     if (!isRetry && /\.ts($|\?)/i.test(url)) {   /* truque do Néco TV webOS: tenta .m3u8 */
       attempt(url.replace(/\.ts($|\?)/i, '.m3u8$1'), true);
@@ -1075,6 +1079,7 @@ function attempt(url, isRetry) {
 
   var ext = extOf(url);
   function playNow() {
+    if (attemptId !== S._attemptId) return;
     S._preloading = false;
     clearInterval(S._preloadTimer); S._preloadTimer = 0;
     var pr = v.play();
@@ -1084,6 +1089,7 @@ function attempt(url, isRetry) {
   /* Espera o colchão de buffer antes de tocar (Médio ~8s, Alto ~20s),
      mostrando o progresso real; libera antes se a meta for impossível. */
   var started = function () {
+    if (attemptId !== S._attemptId) return;
     if (cfg.target <= 0) { playNow(); return; }
     try { v.pause(); } catch (e) {}
     S._preloading = true;
