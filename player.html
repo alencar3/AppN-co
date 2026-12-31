@@ -342,7 +342,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.4</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.5</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -957,6 +957,7 @@ function openPlayer() {
   showBars();
 }
 function closePlayer() {
+  clearTimeout(S._barTimer); S._barTimer = 0;
   stopStream();
   $('player').className = 'hidden';
   S.cur = null;
@@ -1228,9 +1229,12 @@ function cycleAspect() {
 }
 function showBars(ms) {
   var p = $('player');
+  if (!S.cur || p.className.indexOf('hidden') >= 0) return; /* fechado: não reabre */
   p.className = '';
   clearTimeout(S._barTimer);
-  if (ms !== 0) S._barTimer = setTimeout(function () { p.className = 'hideui'; }, ms || 4000);
+  if (ms !== 0) S._barTimer = setTimeout(function () {
+    if (S.cur && p.className.indexOf('hidden') < 0) p.className = 'hideui';
+  }, ms || 4000);
 }
 
 /* ================= ponte Kodular (WebViewerString) ================= */
