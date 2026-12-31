@@ -180,6 +180,12 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
 .pl-btn svg { width: 22px; height: 22px; fill: #fff; margin-top: 12px; }
 .pl-btn:active { background: rgba(255,255,255,.15); }
 .pl-btn.fav-on svg { fill: #ff5d7d; }
+.pl-btn.buf {
+  width: auto; min-width: 68px; padding: 0 10px; border-radius: 99px;
+  border: 1px solid #2b3547; background: rgba(16,21,31,.85);
+  font-size: 11px; line-height: 1.25; vertical-align: top; color: #cfd8e6;
+}
+.pl-btn.buf b { color: #4da3ff; font-size: 12px; }
 .pl-loading { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; }
 .spinner {
   width: 44px; height: 44px; border: 4px solid rgba(255,255,255,.15);
@@ -225,7 +231,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
 }
 #lsUrl:focus, #lsText:focus { border-color: #4da3ff; }
 #lsBtnUrl { width: 100%; padding: 11px; background: #2b6fd6; border-radius: 8px; color: #fff; font-size: 13px; }
-#lsBtnText { width: 100%; padding: 11px; background: #1a2230; color: #cfd8e6; border: 1px solid #2b3547; border-radius: 8px; font-size: 13px; }
+#lsBtnText, #lsBtnRefresh { width: 100%; padding: 11px; background: #1a2230; color: #cfd8e6; border: 1px solid #2b3547; border-radius: 8px; font-size: 13px; }
 .ls-tip { color: #5d677a; font-size: 11px; margin-top: 16px; line-height: 1.6; text-align: center; }
 #loadScreen:not(.manual) .ls-row,
 #loadScreen:not(.manual) .ls-tip { display: none; }
@@ -296,6 +302,36 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
   .empty { padding: 40px 16px; }
 }
 
+/* ============ PLAYER EM PÉ: vídeo encostado no topo ============
+   Barra do canal sólida no topo, vídeo 16:9 logo abaixo dela e
+   controles como painel embaixo do vídeo (não no meio da tela).
+   Deitado continua tela cheia. */
+@media (orientation: portrait) and (max-width: 700px) {
+  #player { background: #0b0e13; overflow: hidden; }
+  .pl-top {
+    height: 64px; padding: 8px 12px; z-index: 5;
+    background: #10151f; border-bottom: 1px solid #1c2431;
+  }
+  #video {
+    position: absolute; top: 64px; left: 0;
+    width: 100%; height: 56.25vw;
+  }
+  .pl-bottom {
+    top: calc(64px + 56.25vw); bottom: auto; z-index: 5;
+    padding: 10px 6px 12px;
+    background: #10151f; border-top: 1px solid #1c2431;
+  }
+  .pl-loading, .pl-err, #tapPlay {
+    top: 64px; bottom: auto; height: 56.25vw;
+  }
+  #player.hideui .pl-top, #player.hideui .pl-bottom {
+    opacity: 1; pointer-events: auto;
+  }
+  .pl-btn { width: 46px; height: 46px; margin: 0 1px; }
+  .pl-btn svg { width: 22px; height: 22px; margin-top: 12px; }
+  .pl-btn.buf { min-width: 62px; height: 46px; }
+}
+
 </style>
 </head>
 <body>
@@ -306,7 +342,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.2</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.4</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -356,7 +392,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
 
 <!-- ===================== PLAYER ===================== -->
 <div id="player" class="hidden">
-  <video id="video" playsinline preload="none"></video>
+  <video id="video" playsinline preload="auto"></video>
 
   <div class="pl-top">
     <button id="btnBack" title="Voltar (Esc)">
@@ -398,6 +434,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
     <button class="pl-btn" id="btnFav" title="Favoritar">
       <svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.6 4.6 0 0 1 8-3.1A4.6 4.6 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>
     </button>
+    <button class="pl-btn buf" id="btnBuffer" title="Buffer (B)">Buffer<br><b id="bufLabel">Médio</b></button>
     <button class="pl-btn" id="btnAspect" title="Ajustar tela (F)">
       <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm2 2h8v8H8V8z"/></svg>
     </button>
@@ -430,6 +467,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <textarea id="lsText" rows="4" placeholder="…ou cole aqui o CONTEÚDO da lista (#EXTM3U…)"></textarea>
     </div>
     <div class="ls-row"><button id="lsBtnText">Usar conteúdo colado</button></div>
+    <div class="ls-row"><button id="lsBtnRefresh">Atualizar lista agora</button></div>
     <div class="ls-tip">No app Kodular a lista chega sozinha pelo componente Web.<br>Se quiser trocar de provedor: cole a nova URL acima.</div>
   </div>
 </div>
@@ -614,6 +652,7 @@ var PLAYLIST_URL = ''; /* sem lista embutida: o usuário cola a dele */
 
 var PAGE = 120;            /* cards por página no grid (memória) */
 var TMO_BRIDGE = 12000;    /* espera pelo Kodular antes da tela manual */
+var CACHE_MAX_AGE = 12 * 60 * 60 * 1000; /* cache da lista: atualiza em 2o plano apos 12h */
 
 var S = {
   loaded: false, live: [], movies: [], series: [],
@@ -623,7 +662,11 @@ var S = {
   hls: null, ts: null, retried: false,
   _gridList: [], _wrap: null, _shown: 0, _searchList: null,
   lastBridge: '', bridgeTimer: 0, keyNav: false, aspect: 0,
-  _ok: null, _fail: null, _barTimer: 0, pendingPlay: null, pendingUrl: '', fetchingKodular: false
+  _ok: null, _fail: null, _barTimer: 0, pendingPlay: null, pendingUrl: '', fetchingKodular: false,
+  _listGen: 0, _fetching: false, _fetchMode: '', _fetchUrl: '', _fetchGen: 0,
+  _queuedFetch: null, _fetchSuperseded: false, _refreshing: false,
+  bufferMode: 'medio', _attemptId: 0, _preloading: false, _preloadTimer: 0,
+  _stallTimer: 0, _lastTime: 0, _lastAdvanceAt: 0, _lastReconnectAt: 0, _reconnects: 0
 };
 
 /* ================= util ================= */
@@ -908,6 +951,7 @@ function openPlayer() {
   $('plBadge').className = isVod(ch.url) ? 'hidden' : '';
   $('video').controls = isVod(ch.url);   /* VOD: barra nativa com seek */
   updateFavBtn();
+  updateBufferBtn();
   updatePlayIcon();
   addRecent(ch);
   showBars();
@@ -919,6 +963,10 @@ function closePlayer() {
   focusFirst();
 }
 function stopStream() {
+  S._attemptId++;
+  S._preloading = false;
+  clearInterval(S._preloadTimer); S._preloadTimer = 0;
+  clearInterval(S._stallTimer); S._stallTimer = 0;
   if (S.hls) { try { S.hls.destroy(); } catch (e) {} S.hls = null; }
   if (S.ts) { try { S.ts.pause(); S.ts.unload(); S.ts.detachMediaElement(); S.ts.destroy(); } catch (e) {} S.ts = null; }
   var v = $('video');
@@ -943,17 +991,69 @@ function showError(msg) {
 function hideError() { $('plError').className = 'pl-err hidden'; }
 function showTapToPlay() { $('tapPlay').className = ''; }
 
+/* ================= buffer Normal/Médio/Alto ================= */
+var BUFFER_MODES = [
+  { id: 'normal', label: 'Normal', target: 0 },
+  { id: 'medio', label: 'Médio', target: 8 },
+  { id: 'alto', label: 'Alto', target: 20 }
+];
+function bufferCfg() {
+  for (var i = 0; i < BUFFER_MODES.length; i++)
+    if (BUFFER_MODES[i].id === S.bufferMode) return BUFFER_MODES[i];
+  return BUFFER_MODES[1];
+}
+function updateBufferBtn() {
+  var el = $('bufLabel');
+  if (el) el.textContent = bufferCfg().label;
+}
+function cycleBuffer() {
+  var i = 0;
+  for (var j = 0; j < BUFFER_MODES.length; j++)
+    if (BUFFER_MODES[j].id === S.bufferMode) i = j;
+  S.bufferMode = BUFFER_MODES[(i + 1) % BUFFER_MODES.length].id;
+  save('nectv_buffer', S.bufferMode);
+  updateBufferBtn();
+  var c = bufferCfg();
+  toast('Buffer: ' + c.label + (c.target ? ' (~' + c.target + 's)' : '') +
+        ' — vale ao trocar de canal', 3200);
+  showBars();
+}
+/* Segundos de vídeo já baixados à frente da posição atual. */
+function bufferedAhead(v) {
+  try {
+    var b = v.buffered, ct = v.currentTime || 0, i;
+    for (i = 0; i < b.length; i++) {
+      if (b.start(i) <= ct + 0.6 && b.end(i) > ct) return Math.max(0, b.end(i) - ct);
+    }
+    if (b.length && b.start(0) > ct) return Math.max(0, b.end(0) - b.start(0));
+  } catch (e) {}
+  return 0;
+}
+/* Decide se já pode tocar: meta atingida, VOD quase todo baixado,
+   buffer parou de crescer (live não entrega mais) ou prazo estourou. */
+function preloadDecision(ahead, target, elapsedMs, sinceGrowthMs, remaining) {
+  if (target <= 0) return true;
+  if (ahead >= target) return true;
+  if (isFinite(remaining) && remaining > 0 && ahead >= remaining - 0.5) return true;
+  if (ahead >= 2 && sinceGrowthMs >= 6000) return true;
+  if (elapsedMs >= target * 2000 + 20000) return true;
+  return false;
+}
+
 function attempt(url, isRetry) {
   stopStream();
   var v = $('video');
   S.retried = !!isRetry;
   showLoading(true, 'Conectando…');
   hideError();
-  var done = false, watchdog = 0;
+  var done = false, watchdog = 0, connected = false;
+  var attemptId = S._attemptId;
+  var cfg = bufferCfg();
   function ok() {
-    if (done) return; done = true;
+    if (done) return; done = true; connected = true;
     clearTimeout(watchdog);
-    showLoading(false); hideError();
+    hideError();
+    if (!S._preloading) showLoading(false);
   }
   function fail(msg) {
     if (done) return; done = true;
@@ -964,17 +1064,63 @@ function attempt(url, isRetry) {
     }
     showError(msg || 'Não foi possível conectar a este canal.');
   }
-  watchdog = setTimeout(function () { if (!done) fail('Tempo esgotado ao conectar (25s).'); }, 25000);
+  /* Watchdog proporcional ao buffer: pré-carregar não é timeout. */
+  var wdMs = 25000 + cfg.target * 2000;
+  watchdog = setTimeout(function () {
+    if (!done && !connected) fail('Tempo esgotado ao conectar (' + Math.round(wdMs / 1000) + 's).');
+  }, wdMs);
   S._wd = watchdog;
   S._ok = ok; S._fail = fail;
 
   var ext = extOf(url);
-  var started = function () { v.play().catch(function () { showTapToPlay(); }); };
+  function playNow() {
+    S._preloading = false;
+    clearInterval(S._preloadTimer); S._preloadTimer = 0;
+    var pr = v.play();
+    if (pr && pr.catch) pr.catch(function () { showTapToPlay(); });
+    startStallWatch(attemptId);
+  }
+  /* Espera o colchão de buffer antes de tocar (Médio ~8s, Alto ~20s),
+     mostrando o progresso real; libera antes se a meta for impossível. */
+  var started = function () {
+    if (cfg.target <= 0) { playNow(); return; }
+    try { v.pause(); } catch (e) {}
+    S._preloading = true;
+    var t0 = Date.now(), lastAhead = -1, lastGrowth = Date.now();
+    showLoading(true, 'Carregando buffer… 0s de ' + cfg.target + 's');
+    clearInterval(S._preloadTimer);
+    S._preloadTimer = setInterval(function () {
+      if (attemptId !== S._attemptId) { clearInterval(S._preloadTimer); return; }
+      var ahead = bufferedAhead(v);
+      if (ahead > lastAhead + 0.25) { lastAhead = ahead; lastGrowth = Date.now(); }
+      var remaining = (isFinite(v.duration) && v.duration > 0)
+        ? Math.max(0, v.duration - (v.currentTime || 0)) : Infinity;
+      showLoading(true, 'Carregando buffer… ' + Math.min(cfg.target, Math.floor(ahead)) +
+                        's de ' + cfg.target + 's');
+      if (preloadDecision(ahead, cfg.target, Date.now() - t0, Date.now() - lastGrowth, remaining)) {
+        showLoading(false);
+        playNow();
+      }
+    }, 250);
+  };
+  S._playNow = playNow;
 
   if (ext === 'm3u8') {
     if (window.Hls && Hls.isSupported()) {
       try {
-        var h = S.hls = new Hls({ maxBufferLength: 24, manifestLoadingTimeOut: 15000, levelLoadingTimeOut: 15000, fragLoadingTimeOut: 25000 });
+        var hlsCfg = {
+          normal: { maxBufferLength: 30, maxMaxBufferLength: 60, liveSyncDuration: 6, liveMaxLatencyDuration: 20, backBufferLength: 10 },
+          medio:  { maxBufferLength: 45, maxMaxBufferLength: 90, liveSyncDuration: 12, liveMaxLatencyDuration: 40, backBufferLength: 15 },
+          alto:   { maxBufferLength: 75, maxMaxBufferLength: 120, liveSyncDuration: 24, liveMaxLatencyDuration: 70, backBufferLength: 20 }
+        }[cfg.id];
+        hlsCfg.manifestLoadingTimeOut = 15000;
+        hlsCfg.levelLoadingTimeOut = 15000;
+        hlsCfg.fragLoadingTimeOut = 25000;
+        hlsCfg.fragLoadingMaxRetry = 6;
+        hlsCfg.manifestLoadingMaxRetry = 3;
+        hlsCfg.levelLoadingMaxRetry = 4;
+        hlsCfg.capLevelToPlayerSize = true;
+        var h = S.hls = new Hls(hlsCfg);
         h.on(Hls.Events.MANIFEST_PARSED, ok);
         h.on(Hls.Events.ERROR, function (ev, d) {
           if (!d || !d.fatal) return;
@@ -993,9 +1139,14 @@ function attempt(url, isRetry) {
   } else if (ext === 'ts') {
     if (window.mpegts && mpegts.getFeatureList().mseLivePlayback) {
       try {
+        var tsCfg = {
+          normal: { enableWorker: true, enableStashBuffer: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 0.5, stashInitialSize: 384 },
+          medio:  { enableWorker: true, enableStashBuffer: true, liveBufferLatencyChasing: false, stashInitialSize: 1024 },
+          alto:   { enableWorker: true, enableStashBuffer: true, liveBufferLatencyChasing: false, stashInitialSize: 2048 }
+        }[cfg.id];
         var p = S.ts = mpegts.createPlayer(
-          { type: 'mpegts', isLive: true, url: url },
-          { enableWorker: true, enableStashBuffer: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 0.5, stashInitialSize: 384 }
+          { type: 'mpegts', isLive: !isVod(url), url: url },
+          tsCfg
         );
         p.attachMediaElement(v);
         p.on(mpegts.Events.MEDIA_INFO, ok);
@@ -1013,9 +1164,41 @@ function attempt(url, isRetry) {
 
   function nativePlay(u) {
     v.onerror = function () { v.onerror = null; fail('Formato não suportado ou canal offline.'); };
+    v.preload = 'auto';
     v.src = u;
+    try { v.load(); } catch (e) {}
     started();
   }
+}
+/* Se o vídeo ficar 12s sem avançar, reconecta o mesmo canal
+   (no máximo uma vez a cada 30s, sem loop apertado). */
+function startStallWatch(attemptId) {
+  clearInterval(S._stallTimer);
+  var v = $('video');
+  S._lastTime = v.currentTime || 0;
+  S._lastAdvanceAt = Date.now();
+  S._stallTimer = setInterval(function () {
+    if (attemptId !== S._attemptId || !S.cur) { clearInterval(S._stallTimer); return; }
+    if (v.paused || S._preloading || $('player').className.indexOf('hidden') >= 0) {
+      S._lastTime = v.currentTime || 0;
+      S._lastAdvanceAt = Date.now();
+      return;
+    }
+    var ct = v.currentTime || 0;
+    if (ct > S._lastTime + 0.1) {
+      S._lastTime = ct;
+      S._lastAdvanceAt = Date.now();
+      S._reconnects = 0;
+      return;
+    }
+    if (Date.now() - S._lastAdvanceAt >= 12000 && v.readyState < 3 &&
+        Date.now() - S._lastReconnectAt >= 30000) {
+      S._lastReconnectAt = Date.now();
+      S._reconnects++;
+      toast('Canal travou — reconectando…', 3000);
+      attempt(S.cur.url, false);
+    }
+  }, 1000);
 }
 function zap(d) {
   var L = S.playList;
@@ -1024,6 +1207,7 @@ function zap(d) {
 }
 function togglePlay() {
   var v = $('video');
+  if (S._preloading && S._playNow) { showLoading(false); S._playNow(); updatePlayIcon(); return; }
   if (v.paused) v.play().catch(function () { showTapToPlay(); });
   else v.pause();
   updatePlayIcon();
@@ -1061,13 +1245,49 @@ function clearBridge() {
 }
 /* Pede pro Kodular baixar a lista (componente Web, fora do navegador):
    contorna o bloqueio de lista http/CORS dentro da página https. */
-function requestKodularFetch(url) {
+function cacheAgeMs() {
+  var at = parseInt(load('nectv_list_at', 0), 10) || 0;
+  return at ? (Date.now() - at) : Infinity; /* sem timestamp = cache velho */
+}
+function cacheDecision(hasCache, ageMs) {
+  if (!hasCache) return 'download';
+  return ageMs < CACHE_MAX_AGE ? 'cache' : 'cache+refresh';
+}
+/* mode: 'foreground' (tela de download) ou 'background' (refresh silencioso).
+   Um download nativo por vez: pedido novo durante um download fica na fila
+   e o resultado do download antigo e descartado (geracao), para nao
+   misturar listas nem ressuscitar a lista anterior. */
+function requestKodularFetch(url, mode) {
   var b = bridgeObj();
   if (!b || !b.setWebViewString) return false;
-  S.pendingUrl = url; S.fetchingKodular = true;
-  showLoad(true, 'Baixando lista pelo app…');
-  try { b.setWebViewString('fetch:' + url); } catch (e) { S.fetchingKodular = false; return false; }
+  mode = mode === 'background' ? 'background' : 'foreground';
+  var gen = ++S._listGen;
+  if (S._fetching) {
+    S._queuedFetch = { url: url, mode: mode, gen: gen };
+    if (mode === 'foreground') showLoad(true, 'Baixando lista pelo app…');
+    return true;
+  }
+  return startKodularFetch(url, mode, gen);
+}
+function startKodularFetch(url, mode, gen) {
+  var b = bridgeObj();
+  if (!b || !b.setWebViewString) return false;
+  S._fetching = true; S.fetchingKodular = true;
+  S._fetchMode = mode; S._fetchUrl = url; S._fetchGen = gen;
+  S._fetchSuperseded = false; S._lastProg = 0;
+  S._refreshing = mode === 'background';
+  S.pendingUrl = url;
+  if (mode === 'foreground') showLoad(true, 'Baixando lista pelo app…');
+  try { b.setWebViewString('fetch:' + url); }
+  catch (e) { S._fetching = false; S.fetchingKodular = false; S._refreshing = false; return false; }
   return true;
+}
+function finishKodularFetch() {
+  var q = S._queuedFetch;
+  S._queuedFetch = null;
+  S._fetching = false; S.fetchingKodular = false; S._refreshing = false;
+  if (q) { startKodularFetch(q.url, q.mode, q.gen); return true; }
+  return false;
 }
 function bridgeFingerprint(s) {
   return s.length + ':' + s.slice(0, 64) + ':' + s.slice(-64);
@@ -1082,13 +1302,16 @@ function startBridge() {
     if (/^fetch:/i.test(s)) return; /* pedido nosso, o Kodular ainda vai ler */
     if (/^cmd:/i.test(s)) { S.lastBridge = ''; clearBridge(); handleCmd(s.slice(4).toLowerCase()); return; }
     if (/^fetcherr:/i.test(s)) {
-      clearBridge(); S.fetchingKodular = false;
+      clearBridge();
+      var eMode = S._fetchMode, eSup = S._fetchSuperseded;
+      if (finishKodularFetch()) return; /* pedido mais novo na fila assume */
+      if (eSup || eMode === 'background') return; /* refresh falhou: mantem cache, sem erro na tela */
       showLoad(false, 'O app também não conseguiu baixar a lista (' + esc(s.slice(9)) + ').<br>Confira a URL ou cole o conteúdo .m3u abaixo.');
       return;
     }
     if (/^fetchprog:/i.test(s)) {
       var bytes = parseInt(s.slice(10), 10) || 0;
-      if (S.fetchingKodular && bytes !== S._lastProg) {
+      if (S.fetchingKodular && S._fetchMode === 'foreground' && bytes !== S._lastProg) {
         S._lastProg = bytes;
         showLoad(true, 'Baixando lista pelo app… ' +
           (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -1097,14 +1320,32 @@ function startBridge() {
     }
     if (/^listready:/i.test(s)) {
       clearBridge(); S.lastBridge = '';
-      loadLocalList(S.pendingUrl || 'Kodular');
+      var isCacheFallback = /^listready:cache/i.test(s);
+      var fMode = S._fetchMode, fUrl = S._fetchUrl, fGen = S._fetchGen, fSup = S._fetchSuperseded;
+      if (finishKodularFetch()) return; /* lista antiga descartada; fila assume */
+      if (fSup) return;
+      if (isCacheFallback) {
+        /* download falhou e o app serviu o arquivo guardado */
+        if (fMode === 'background') return; /* mantem o cache atual, silencio */
+        if (S.loaded && fUrl === load('nectv_lasturl', '')) {
+          hideLoad(); toast('Não consegui atualizar — mantendo a lista atual', 3500); return;
+        }
+        showLoad(false, 'Não consegui baixar a lista nova.<br>Confira a URL ou cole o conteúdo .m3u abaixo.');
+        return;
+      }
+      loadLocalList(fUrl || 'Kodular', {
+        gen: fGen, stamp: true,
+        preserve: fMode === 'background',
+        silent: fMode === 'background',
+        toastMsg: fMode === 'background' ? 'Lista atualizada' : ''
+      });
       return;
     }
     var fp = bridgeFingerprint(s);
     if (fp === S.lastBridge) return;
     S.lastBridge = fp; /* só a impressão digital, nunca o texto inteiro */
     if (s.length > 500) { /* lista entregue direto pela ponte (legado) */
-      clearBridge(); S.fetchingKodular = false;
+      clearBridge(); S.fetchingKodular = false; S._fetching = false; S._refreshing = false; ++S._listGen;
       if (!loadPlaylist(s, S.pendingUrl || 'Kodular'))
         showLoad(false, 'A lista recebida do app veio vazia ou inválida.<br>O servidor pode estar offline — cole outra URL abaixo.');
       S.pendingUrl = '';
@@ -1190,6 +1431,7 @@ function onKey(ev) {
     else if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') { closePlayer(); }
     else if (k === ' ' || k === 'k') { togglePlay(); }
     else if (k === 'f') { cycleAspect(); }
+    else if (k === 'b') { cycleBuffer(); }
     else if (k === 'Enter') { showBars(); }
     else { showBars(); }
     if (k !== 'F5') ev.preventDefault();
@@ -1209,18 +1451,49 @@ function onKey(ev) {
 }
 
 /* ================= carregamento da lista ================= */
-function loadPlaylist(text, source) {
-  return applyItems(parseM3U(text), source);
+function loadPlaylist(text, source, opts) {
+  return applyItems(parseM3U(text), source, opts);
 }
-function applyItems(items, source) {
+function applyItems(items, source, opts) {
   if (!items.length) return false;
+  opts = opts || {};
   var cat = buildCatalog(items);
   S.live = cat.live; S.movies = cat.movies; S.series = cat.series;
   S.loaded = true;
   if (/^https?:\/\//i.test(String(source))) save('nectv_lasturl', source);
   $('statusDot').className = 'ok';
   $('statusTxt').innerHTML = S.live.length + ' canais';
-  hideLoad();
+  if (!(opts.preserve && $('loadScreen').className === 'manual')) hideLoad();
+  if (opts.preserve) {
+    /* refresh em 2o plano: nao mexe em vista/categoria/busca nem no canal tocando */
+    var i, j, views = ['live', 'movies', 'series'];
+    for (i = 0; i < views.length; i++) {
+      var sel = S.cat[views[i]];
+      if (sel && sel !== '*') {
+        var base = baseOf(views[i]), found = false;
+        for (j = 0; j < base.length; j++) if ((base[j].group || 'Sem categoria') === sel) { found = true; break; }
+        if (!found) S.cat[views[i]] = '*';
+      }
+    }
+    if (S.view === 'detail' && S.detail) {
+      var det = null;
+      for (i = 0; i < S.series.length; i++) if (S.series[i].name === S.detail.name) { det = S.series[i]; break; }
+      if (det) S.detail = det; else { S.view = 'series'; S.detail = null; }
+    }
+    if (S.cur && S.cur.url) { /* zap passa a andar no catalogo novo */
+      var pools = [S.live, S.movies];
+      if (S.detail) pools.push(S.detail.episodes);
+      for (i = 0; i < pools.length; i++) {
+        var idx = -1;
+        for (j = 0; j < pools[i].length; j++) if (pools[i][j].url === S.cur.url) { idx = j; break; }
+        if (idx >= 0) { S.playList = pools[i]; S.playIdx = idx; break; }
+      }
+    }
+    if (S.view === 'search' && $('searchInput').value.replace(/^\s+|\s+$/g, '').length >= 2) doSearch();
+    else renderView();
+    toast(opts.toastMsg || 'Lista atualizada', 3000);
+    return true;
+  }
   S.view = 'live'; S.cat = {}; S.detail = null; S.prevView = 'live';
   $('searchInput').value = '';
   S._searchList = null;
@@ -1232,19 +1505,29 @@ function applyItems(items, source) {
 /* Lista já baixada pelo app: lê de https://neco.local/lista.m3u
    (interceptado pelo APK) em streaming, parseando e descartando
    os chunks — o texto inteiro nunca fica na memória. */
-function loadLocalList(source) {
+function loadLocalList(source, opts) {
+  opts = opts || {};
   var items = [], lastShown = 0;
   var parser = createM3UParser(function (it) { items.push(it); });
-  showLoad(true, 'Lendo lista…');
+  if (!opts.silent) showLoad(true, opts.fromCache ? 'Abrindo lista guardada…' : 'Lendo lista…');
+  function stale() { return opts.gen != null && opts.gen !== S._listGen; }
   function done() {
+    if (stale()) return; /* pedido mais novo assumiu; nao ressuscita lista antiga */
     S.fetchingKodular = false;
-    if (!applyItems(items, source))
+    if (applyItems(items, source, opts)) {
+      if (opts.stamp) { save('nectv_list_at', Date.now()); save('nectv_cache_url', source); }
+      if (opts.onSuccess) opts.onSuccess();
+    } else if (opts.onFail) opts.onFail('vazia');
+    else if (!opts.silent)
       showLoad(false, 'A lista recebida do app veio vazia ou inválida.<br>O servidor pode estar offline — cole outra URL abaixo.');
-    S.pendingUrl = '';
+    if (!S._fetching) S.pendingUrl = '';
   }
   function fail(msg) {
+    if (stale()) return;
     S.fetchingKodular = false;
-    showLoad(false, 'Falha ao ler a lista baixada (' + esc(msg || 'erro') + ').<br>Cole a URL de novo abaixo.');
+    if (opts.onFail) { opts.onFail(msg); return; }
+    if (!opts.silent)
+      showLoad(false, 'Falha ao ler a lista baixada (' + esc(msg || 'erro') + ').<br>Cole a URL de novo abaixo.');
   }
   if (window.fetch && window.ReadableStream && window.TextDecoder) {
     fetch('https://neco.local/lista.m3u').then(function (r) {
@@ -1263,7 +1546,7 @@ function loadLocalList(source) {
           var parts = buf.split('\n'), i;
           buf = parts.pop();
           for (i = 0; i < parts.length; i++) parser.feedLine(parts[i]);
-          if (items.length - lastShown >= 10000) {
+          if (!opts.silent && items.length - lastShown >= 10000) {
             lastShown = items.length;
             showLoad(true, 'Lendo lista… ' + items.length + ' itens');
           }
@@ -1293,8 +1576,10 @@ function loadFromUrl(url, silent, onFail, viaKodular) {
     return;
   }
   if (!viaKodular && requestKodularFetch(url)) return; /* app baixa direto */
+  var gen = ++S._listGen;
   showLoad(true, 'Baixando lista…');
   httpGet(url, function (err, text) {
+    if (gen !== S._listGen) return; /* pedido mais novo assumiu */
     if (err || !text) {
       if (!viaKodular && requestKodularFetch(url)) return;
       if (onFail) { onFail(); return; }
@@ -1317,6 +1602,24 @@ function bootChain() {
   if (last && last !== PLAYLIST_URL && /^https?:\/\//i.test(last)) chain.push(last);
   if (PLAYLIST_URL) chain.push(PLAYLIST_URL);
   if (!chain.length) { showLoad(false, 'Cole a URL da sua lista ou o conteúdo .m3u abaixo:'); return; }
+  var target = chain[0], cacheUrl = load('nectv_cache_url', '');
+  if (bridgeObj() && (!cacheUrl || cacheUrl === target)) {
+    /* abre na hora da lista guardada no aparelho; baixa so se nao houver
+       cache ou se ele tiver 12h+ (ai atualiza em segundo plano) */
+    var gen = ++S._listGen;
+    S.fetchingKodular = true; /* lendo cache: nao mostrar tela manual por timeout */
+    loadLocalList(target, {
+      gen: gen, fromCache: true,
+      onSuccess: function () {
+        if (cacheDecision(true, cacheAgeMs()) === 'cache+refresh')
+          requestKodularFetch(target, 'background');
+      },
+      onFail: function () {
+        if (gen === S._listGen) loadFromUrl(target, false);
+      }
+    });
+    return;
+  }
   (function next() {
     if (S.loaded || !chain.length) return;
     loadFromUrl(chain.shift(), true, next);
@@ -1341,11 +1644,21 @@ function bindUI() {
   $('btnPlay').onclick = togglePlay;
   $('btnFav').onclick = toggleFav;
   $('btnAspect').onclick = cycleAspect;
-  $('tapPlay').onclick = function () { this.className = 'hidden'; $('video').play().catch(function () {}); };
+  $('btnBuffer').onclick = cycleBuffer;
+  updateBufferBtn();
+  $('tapPlay').onclick = function () {
+    this.className = 'hidden';
+    if (S._playNow) S._playNow();
+    else $('video').play().catch(function () {});
+  };
 
   var v = $('video');
-  v.onplaying = function () { showLoading(false); hideError(); $('tapPlay').className = 'hidden'; updatePlayIcon(); };
-  v.onwaiting = function () { showLoading(true, 'Carregando…'); };
+  v.onplaying = function () {
+    showLoading(false); hideError(); $('tapPlay').className = 'hidden'; updatePlayIcon();
+    S._lastAdvanceAt = Date.now(); S._reconnects = 0;
+  };
+  v.onwaiting = function () { if (!S._preloading) showLoading(true, 'Carregando…'); };
+  v.onstalled = function () { if (!S._preloading) showLoading(true, 'Carregando…'); };
   v.onpause = updatePlayIcon;
   v.onplay = updatePlayIcon;
   v.onerror = function () { if (S._fail) { var f = S._fail; S._fail = null; f('Formato não suportado ou canal offline.'); } };
@@ -1357,12 +1670,19 @@ function bindUI() {
   $('lsBtnUrl').onclick = function () {
     var u = $('lsUrl').value.replace(/^\s+|\s+$/g, '');
     if (!u) { toast('Cole a URL da lista.'); return; }
-    loadFromUrl(u, false);
+    loadFromUrl(u, false); /* troca manual: sempre baixa a lista nova, nunca o cache */
+  };
+  $('lsBtnRefresh').onclick = function () {
+    var last = load('nectv_lasturl', '');
+    if (!last) { toast('Nenhuma lista salva ainda — cole a URL acima.'); return; }
+    loadFromUrl(last, false);
   };
   $('lsBtnText').onclick = function () {
     var t = $('lsText').value;
     if (!t || t.length < 20) { toast('Cole o conteúdo da lista (#EXTM3U…).'); return; }
-    if (!loadPlaylist(t, 'colada')) showLoad(false, 'Conteúdo inválido — cole um .m3u começando com #EXTM3U.');
+    ++S._listGen; S._queuedFetch = null; S._fetchSuperseded = true; /* refresh antigo nao sobrescreve */
+    if (loadPlaylist(t, 'colada')) { save('nectv_cache_url', 'colada'); save('nectv_list_at', 0); }
+    else showLoad(false, 'Conteúdo inválido — cole um .m3u começando com #EXTM3U.');
   };
 
   document.addEventListener('keydown', onKey, false);
@@ -1372,6 +1692,9 @@ function bindUI() {
 function init() {
   S.favs = load('nectv_favs', []);
   S.recents = load('nectv_recents', []);
+  S.bufferMode = load('nectv_buffer', 'medio');
+  if (!bufferCfg() || BUFFER_MODES.every(function (m) { return m.id !== S.bufferMode; }))
+    S.bufferMode = 'medio';
   bindUI();
   window.onerror = function (m) { toast('Erro: ' + m, 4000); return false; };
   showLoad(true, 'Conectando à lista…');
@@ -1382,7 +1705,7 @@ function init() {
   else bootChain();
   startBridge();
   setTimeout(function () {
-    if (!S.loaded && !S.fetchingKodular && !S._noload) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
+    if (!S.loaded && !S.fetchingKodular && !S._refreshing && !S._noload) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
   }, TMO_BRIDGE);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, false);
@@ -1391,7 +1714,7 @@ else init();
 /* hook de teste/depuração */
 window.__neco = {
   play: function (url, name) { S.cur = { name: name || url, url: url, group: 'teste' }; openPlayer(); attempt(url, false); },
-  state: S
+  state: S, cacheDecision: cacheDecision, cacheAgeMs: cacheAgeMs, CACHE_MAX_AGE: CACHE_MAX_AGE
 };
 
 </script>
