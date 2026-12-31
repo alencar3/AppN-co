@@ -306,7 +306,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV</div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.0</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -595,7 +595,7 @@ if (typeof module !== 'undefined' && module.exports) {
 'use strict';
 
 /* ======== TROQUE AQUI A SUA LISTA ======== */
-var PLAYLIST_URL = 'http://ppon.shop/get.php?username=95167429&password=87372861&type=m3u_plus&output=mpegts';
+var PLAYLIST_URL = ''; /* sem lista embutida: o usuário cola a dele */
 
 var PAGE = 400;            /* cards por página no grid (memória) */
 var TMO_BRIDGE = 12000;    /* espera pelo Kodular antes da tela manual */
@@ -1048,7 +1048,7 @@ function startBridge() {
         s = String(AppInventor.getWebViewString() || '');
     } catch (e) { return; }
     if (!s) return;
-    if (/^cmd:/i.test(s)) { S.lastBridge = ''; handleCmd(s.slice(4).toLowerCase()); return; }
+    if (/^cmd:/i.test(s)) { S.lastBridge = ''; try { if (window.AppInventor && AppInventor.setWebViewString) AppInventor.setWebViewString(''); } catch (e2) {} handleCmd(s.slice(4).toLowerCase()); return; }
     if (s === S.lastBridge) return;
     S.lastBridge = s;
     var t = s.replace(/^\s+|\s+$/g, '');
@@ -1204,7 +1204,8 @@ function hideLoad() { $('loadScreen').className = 'hidden'; }
 function bootChain() {
   var chain = [], last = load('nectv_lasturl', '');
   if (last && last !== PLAYLIST_URL && /^https?:\/\//i.test(last)) chain.push(last);
-  chain.push(PLAYLIST_URL);
+  if (PLAYLIST_URL) chain.push(PLAYLIST_URL);
+  if (!chain.length) { showLoad(false, 'Cole a URL da sua lista ou o conteúdo .m3u abaixo:'); return; }
   (function next() {
     if (S.loaded || !chain.length) return;
     loadFromUrl(chain.shift(), true, next);
