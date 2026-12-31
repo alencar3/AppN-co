@@ -342,7 +342,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.6</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.7</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -378,7 +378,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
     <header id="topbar">
       <div class="searchbox">
         <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-1 1l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
-        <input id="searchInput" type="text" placeholder="(v1.6) Buscar canais, filmes, séries…" autocomplete="off">
+        <input id="searchInput" type="text" placeholder="(v1.7) Buscar canais, filmes, séries…" autocomplete="off">
       </div>
       <button id="btnListaTop" title="Trocar lista">
         <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>
@@ -918,6 +918,7 @@ function renderDetail() {
 
 /* ================= busca ================= */
 function doSearch() {
+  var wasTyping = document.activeElement === $('searchInput');
   var q = normalize($('searchInput').value);
   if (q.length < 2) {
     if (S.view === 'search') { S.view = S.prevView || 'live'; renderView(); }
@@ -932,6 +933,9 @@ function doSearch() {
   S._searchList = out;
   if (S.view !== 'search') { S.prevView = S.view; S.view = 'search'; }
   renderView();
+  if (wasTyping && document.activeElement !== $('searchInput')) {
+    try { $('searchInput').focus(); } catch (e) {}
+  }
 }
 
 /* ================= player ================= */
@@ -1422,6 +1426,8 @@ function spatial(dx, dy) {
 }
 function focusFirst() {
   if (!S.keyNav) return;
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
   var els = focusables(), i;
   for (i = 0; i < els.length; i++) {
     var c = els[i];
@@ -1432,6 +1438,14 @@ function focusFirst() {
   }
 }
 function onKey(ev) {
+  var ae0 = document.activeElement;
+  if (ae0 && (ae0.tagName === 'INPUT' || ae0.tagName === 'TEXTAREA')) {
+    S.keyNav = false;
+    if (ae0 === $('searchInput') && ev.key === 'Escape') {
+      ae0.blur(); ae0.value = ''; doSearch();
+    }
+    return;
+  }
   S.keyNav = true;
   var playerOpen = $('player').className.indexOf('hidden') < 0;
   var k = ev.key;
