@@ -306,7 +306,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.1</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.2</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -459,16 +459,19 @@ function normalize(s) {
   return s;
 }
 
-/* Lê um texto M3U/M3U8 e devolve [{name, url, logo, group, tvgName}] */
-function parseM3U(text) {
-  var out = [];
-  if (!text) return out;
-  var lines = String(text).split(/\r?\n/);
+/* Parser M3U incremental: alimenta linha a linha (streaming de lista
+   grande sem montar o texto inteiro na memória). onItem recebe
+   {name, url, logo, group} por item completo. */
+function createM3UParser(onItem) {
   var attrRe = /([A-Za-z0-9_-]+)="([^"]*)"/g;
-  var cur = null, pendingGroup = null, m, i, line;
-  for (i = 0; i < lines.length; i++) {
-    line = lines[i].replace(/^\s+|\s+$/g, '');
-    if (!line) continue;
+  var cur = null, pendingGroup = null, groups = {};
+  function internGroup(g) {
+    if (!g) g = 'Sem categoria';
+    return groups[g] || (groups[g] = g); /* uma referência só por grupo */
+  }
+  function feedLine(raw) {
+    var line = String(raw == null ? '' : raw).replace(/^\s+|\s+$/g, ''), m;
+    if (!line) return;
     if (line.charAt(0) === '#') {
       if (/^#EXTINF/i.test(line)) {
         var ci = line.indexOf(',');
@@ -480,21 +483,32 @@ function parseM3U(text) {
         cur = {
           name: name || attrs['tvg-name'] || 'Sem nome',
           logo: attrs['tvg-logo'] || '',
-          group: attrs['group-title'] || '',
-          tvgName: attrs['tvg-name'] || ''
+          group: attrs['group-title'] ? internGroup(attrs['group-title']) : ''
         };
       } else if (/^#EXTGRP/i.test(line)) {
-        pendingGroup = line.replace(/^#EXTGRP:?\s*/i, '').replace(/^\s+|\s+$/g, '');
+        pendingGroup = internGroup(line.replace(/^#EXTGRP:?\s*/i, '').replace(/^\s+|\s+$/g, ''));
       }
       /* #EXTM3U, #EXTVLCOPT, #KODIPROP etc: ignora */
     } else if (cur) {
       cur.url = line;
-      if (!cur.group) cur.group = pendingGroup || 'Sem categoria';
+      if (!cur.group) cur.group = pendingGroup || internGroup('');
       pendingGroup = null;
-      out.push(cur);
+      onItem(cur);
       cur = null;
     }
   }
+  function feedText(text) {
+    var lines = String(text).split(/\r?\n/), i;
+    for (i = 0; i < lines.length; i++) feedLine(lines[i]);
+  }
+  return { feedLine: feedLine, feedText: feedText };
+}
+
+/* Lê um texto M3U/M3U8 e devolve [{name, url, logo, group}] */
+function parseM3U(text) {
+  var out = [];
+  if (!text) return out;
+  createM3UParser(function (it) { out.push(it); }).feedText(String(text));
   return out;
 }
 
@@ -569,6 +583,7 @@ function buildCatalog(items) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     parseM3U: parseM3U,
+    createM3UParser: createM3UParser,
     buildCatalog: buildCatalog,
     classify: classify,
     tipoGrupo: tipoGrupo,
@@ -597,7 +612,7 @@ if (typeof module !== 'undefined' && module.exports) {
 /* ======== TROQUE AQUI A SUA LISTA ======== */
 var PLAYLIST_URL = ''; /* sem lista embutida: o usuário cola a dele */
 
-var PAGE = 400;            /* cards por página no grid (memória) */
+var PAGE = 120;            /* cards por página no grid (memória) */
 var TMO_BRIDGE = 12000;    /* espera pelo Kodular antes da tela manual */
 
 var S = {
@@ -645,10 +660,6 @@ function toast(msg, ms) {
   t.className = 'show';
   clearTimeout(t._tm);
   t._tm = setTimeout(function () { t.className = ''; }, ms || 2600);
-}
-function shortUrl(u) {
-  u = String(u || '');
-  return u.length > 60 ? u.slice(0, 57) + '…' : u;
 }
 function iniciais(name) {
   var p = String(name || '?').split(/\s+/), r = '', i;
@@ -1058,6 +1069,9 @@ function requestKodularFetch(url) {
   try { b.setWebViewString('fetch:' + url); } catch (e) { S.fetchingKodular = false; return false; }
   return true;
 }
+function bridgeFingerprint(s) {
+  return s.length + ':' + s.slice(0, 64) + ':' + s.slice(-64);
+}
 function startBridge() {
   if (S.bridgeTimer) return;
   S.bridgeTimer = setInterval(function () {
@@ -1072,16 +1086,32 @@ function startBridge() {
       showLoad(false, 'O app também não conseguiu baixar a lista (' + esc(s.slice(9)) + ').<br>Confira a URL ou cole o conteúdo .m3u abaixo.');
       return;
     }
-    if (s === S.lastBridge) return;
-    S.lastBridge = s;
-    var t = s.replace(/^\s+|\s+$/g, '');
-    if (/^https?:\/\//i.test(t) && t.length < 500) { clearBridge(); loadFromUrl(t, false); return; }
-    if (t.length > 100) {
+    if (/^fetchprog:/i.test(s)) {
+      var bytes = parseInt(s.slice(10), 10) || 0;
+      if (S.fetchingKodular && bytes !== S._lastProg) {
+        S._lastProg = bytes;
+        showLoad(true, 'Baixando lista pelo app… ' +
+          (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB');
+      }
+      return;
+    }
+    if (/^listready:/i.test(s)) {
+      clearBridge(); S.lastBridge = '';
+      loadLocalList(S.pendingUrl || 'Kodular');
+      return;
+    }
+    var fp = bridgeFingerprint(s);
+    if (fp === S.lastBridge) return;
+    S.lastBridge = fp; /* só a impressão digital, nunca o texto inteiro */
+    if (s.length > 500) { /* lista entregue direto pela ponte (legado) */
       clearBridge(); S.fetchingKodular = false;
       if (!loadPlaylist(s, S.pendingUrl || 'Kodular'))
         showLoad(false, 'A lista recebida do app veio vazia ou inválida.<br>O servidor pode estar offline — cole outra URL abaixo.');
       S.pendingUrl = '';
+      return;
     }
+    var t = s.replace(/^\s+|\s+$/g, '');
+    if (/^https?:\/\//i.test(t)) { clearBridge(); loadFromUrl(t, false); return; }
   }, 250);
 }
 function handleCmd(name) {
@@ -1180,7 +1210,9 @@ function onKey(ev) {
 
 /* ================= carregamento da lista ================= */
 function loadPlaylist(text, source) {
-  var items = parseM3U(text);
+  return applyItems(parseM3U(text), source);
+}
+function applyItems(items, source) {
   if (!items.length) return false;
   var cat = buildCatalog(items);
   S.live = cat.live; S.movies = cat.movies; S.series = cat.series;
@@ -1197,6 +1229,58 @@ function loadPlaylist(text, source) {
   if (S.pendingPlay) { var u = S.pendingPlay; S.pendingPlay = null; S.cur = { name: 'Player', url: u, group: 'teste' }; openPlayer(); attempt(u, false); }
   return true;
 }
+/* Lista já baixada pelo app: lê de https://neco.local/lista.m3u
+   (interceptado pelo APK) em streaming, parseando e descartando
+   os chunks — o texto inteiro nunca fica na memória. */
+function loadLocalList(source) {
+  var items = [], lastShown = 0;
+  var parser = createM3UParser(function (it) { items.push(it); });
+  showLoad(true, 'Lendo lista…');
+  function done() {
+    S.fetchingKodular = false;
+    if (!applyItems(items, source))
+      showLoad(false, 'A lista recebida do app veio vazia ou inválida.<br>O servidor pode estar offline — cole outra URL abaixo.');
+    S.pendingUrl = '';
+  }
+  function fail(msg) {
+    S.fetchingKodular = false;
+    showLoad(false, 'Falha ao ler a lista baixada (' + esc(msg || 'erro') + ').<br>Cole a URL de novo abaixo.');
+  }
+  if (window.fetch && window.ReadableStream && window.TextDecoder) {
+    fetch('https://neco.local/lista.m3u').then(function (r) {
+      if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+      var reader = r.body.getReader(), dec = new TextDecoder('utf-8'), buf = '';
+      function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) {
+            buf += dec.decode();
+            if (buf) parser.feedLine(buf);
+            buf = '';
+            done();
+            return null;
+          }
+          buf += dec.decode(res.value, { stream: true });
+          var parts = buf.split('\n'), i;
+          buf = parts.pop();
+          for (i = 0; i < parts.length; i++) parser.feedLine(parts[i]);
+          if (items.length - lastShown >= 10000) {
+            lastShown = items.length;
+            showLoad(true, 'Lendo lista… ' + items.length + ' itens');
+          }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function (e) { fail(e && e.message ? e.message : 'erro'); });
+  } else {
+    httpGet('https://neco.local/lista.m3u', function (err, text) {
+      if (err || !text) { fail(err || 'vazia'); return; }
+      parser.feedText(text);
+      text = null;
+      done();
+    });
+  }
+}
 function loadFromUrl(url, silent, onFail, viaKodular) {
   url = String(url || '').replace(/^\s+|\s+$/g, '');
   if (/^\//.test(url)) {   /* caminho relativo ao servidor da página */
@@ -1208,7 +1292,8 @@ function loadFromUrl(url, silent, onFail, viaKodular) {
     if (onFail) onFail();
     return;
   }
-  showLoad(true, 'Baixando lista…<br><span style="color:#5d677a">' + esc(shortUrl(url)) + '</span>');
+  if (!viaKodular && requestKodularFetch(url)) return; /* app baixa direto */
+  showLoad(true, 'Baixando lista…');
   httpGet(url, function (err, text) {
     if (err || !text) {
       if (!viaKodular && requestKodularFetch(url)) return;
@@ -1293,10 +1378,11 @@ function init() {
   var u = qsParam('u');
   S.pendingPlay = qsParam('play');
   if (u) loadFromUrl(u, false);
+  else if (qsParam('noload')) { S._noload = true; showLoad(false, 'O app reiniciou para se recuperar.<br>Cole a URL da lista abaixo para carregar de novo:'); }
   else bootChain();
   startBridge();
   setTimeout(function () {
-    if (!S.loaded && !S.fetchingKodular) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
+    if (!S.loaded && !S.fetchingKodular && !S._noload) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
   }, TMO_BRIDGE);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, false);
