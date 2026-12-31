@@ -81,7 +81,7 @@ body{display:flex;flex-direction:column;align-items:center;
 </style>
 
 <script>
-var GAME_VER = "2026-12-31-10";
+var GAME_VER = "2026-12-31-11";
 (function(){try{
  if(location.protocol.indexOf("http")!==0)return;
 
@@ -524,7 +524,7 @@ function levelClear(){state='clear';clearT=0;score+=1000;progress.unlocked=Math.
 /* ---------- desenho ---------- */
 function rr(x,y,w,h,col){cx.fillStyle=col;cx.fillRect(x,y,w,h);}
 function draw(){
- cx.save();cx.scale(ZOOM,ZOOM);cx.translate(0,-(H-VH));
+ cx.save();cx.scale(ZOOM,ZOOM);cx.translate(0,-(H-VH)*0.82);
  const B=biome;const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,B.sky[0]);g.addColorStop(1,B.sky[1]);cx.fillStyle=g;cx.fillRect(0,0,W,H);
  // sol/lua
  if(!B.dark)rr(W-150,60,70,70,'#fff3a0');
