@@ -306,7 +306,7 @@ nav { flex: 1; padding-top: 6px; overflow-y: auto; }
       <div class="brand-logo">
         <svg viewBox="0 0 24 24"><path d="M21 6h-6.6l3.3-3.3-.7-.7L13 6h-2L7 2l-.7.7L9.6 6H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm0 14H3V7h18v13zM10.5 10.5v6l5.2-3z"/></svg>
       </div>
-      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.0</span></div>
+      <div class="brand-name">NÉCO TV<br><span style="font-size:9px;color:#5d677a">v1.1</span></div>
     </div>
     <nav id="nav">
       <button class="navbtn on" data-view="live" title="TV ao vivo">
@@ -608,7 +608,7 @@ var S = {
   hls: null, ts: null, retried: false,
   _gridList: [], _wrap: null, _shown: 0, _searchList: null,
   lastBridge: '', bridgeTimer: 0, keyNav: false, aspect: 0,
-  _ok: null, _fail: null, _barTimer: 0, pendingPlay: null
+  _ok: null, _fail: null, _barTimer: 0, pendingPlay: null, pendingUrl: '', fetchingKodular: false
 };
 
 /* ================= util ================= */
@@ -1039,23 +1039,48 @@ function showBars(ms) {
 }
 
 /* ================= ponte Kodular (WebViewerString) ================= */
+function bridgeObj() {
+  if (window.Kodular && typeof Kodular.getWebViewString === 'function') return Kodular;
+  if (window.AppInventor && typeof AppInventor.getWebViewString === 'function') return AppInventor;
+  return null;
+}
+function clearBridge() {
+  var b = bridgeObj();
+  try { if (b && b.setWebViewString) b.setWebViewString(''); } catch (e) {}
+}
+/* Pede pro Kodular baixar a lista (componente Web, fora do navegador):
+   contorna o bloqueio de lista http/CORS dentro da página https. */
+function requestKodularFetch(url) {
+  var b = bridgeObj();
+  if (!b || !b.setWebViewString) return false;
+  S.pendingUrl = url; S.fetchingKodular = true;
+  showLoad(true, 'Baixando lista pelo app…');
+  try { b.setWebViewString('fetch:' + url); } catch (e) { S.fetchingKodular = false; return false; }
+  return true;
+}
 function startBridge() {
   if (S.bridgeTimer) return;
   S.bridgeTimer = setInterval(function () {
-    var s = '';
-    try {
-      if (window.AppInventor && typeof AppInventor.getWebViewString === 'function')
-        s = String(AppInventor.getWebViewString() || '');
-    } catch (e) { return; }
+    var b = bridgeObj(), s = '';
+    if (!b) return;
+    try { s = String(b.getWebViewString() || ''); } catch (e) { return; }
     if (!s) return;
-    if (/^cmd:/i.test(s)) { S.lastBridge = ''; try { if (window.AppInventor && AppInventor.setWebViewString) AppInventor.setWebViewString(''); } catch (e2) {} handleCmd(s.slice(4).toLowerCase()); return; }
+    if (/^fetch:/i.test(s)) return; /* pedido nosso, o Kodular ainda vai ler */
+    if (/^cmd:/i.test(s)) { S.lastBridge = ''; clearBridge(); handleCmd(s.slice(4).toLowerCase()); return; }
+    if (/^fetcherr:/i.test(s)) {
+      clearBridge(); S.fetchingKodular = false;
+      showLoad(false, 'O app também não conseguiu baixar a lista (' + esc(s.slice(9)) + ').<br>Confira a URL ou cole o conteúdo .m3u abaixo.');
+      return;
+    }
     if (s === S.lastBridge) return;
     S.lastBridge = s;
     var t = s.replace(/^\s+|\s+$/g, '');
-    if (/^https?:\/\//i.test(t) && t.length < 500) { loadFromUrl(t, false); return; }
+    if (/^https?:\/\//i.test(t) && t.length < 500) { clearBridge(); loadFromUrl(t, false); return; }
     if (t.length > 100) {
-      if (!loadPlaylist(s, 'Kodular'))
+      clearBridge(); S.fetchingKodular = false;
+      if (!loadPlaylist(s, S.pendingUrl || 'Kodular'))
         showLoad(false, 'A lista recebida do app veio vazia ou inválida.<br>O servidor pode estar offline — cole outra URL abaixo.');
+      S.pendingUrl = '';
     }
   }, 250);
 }
@@ -1172,7 +1197,7 @@ function loadPlaylist(text, source) {
   if (S.pendingPlay) { var u = S.pendingPlay; S.pendingPlay = null; S.cur = { name: 'Player', url: u, group: 'teste' }; openPlayer(); attempt(u, false); }
   return true;
 }
-function loadFromUrl(url, silent, onFail) {
+function loadFromUrl(url, silent, onFail, viaKodular) {
   url = String(url || '').replace(/^\s+|\s+$/g, '');
   if (/^\//.test(url)) {   /* caminho relativo ao servidor da página */
     var origin = window.location.origin || (window.location.protocol + '//' + window.location.host);
@@ -1186,6 +1211,7 @@ function loadFromUrl(url, silent, onFail) {
   showLoad(true, 'Baixando lista…<br><span style="color:#5d677a">' + esc(shortUrl(url)) + '</span>');
   httpGet(url, function (err, text) {
     if (err || !text) {
+      if (!viaKodular && requestKodularFetch(url)) return;
       if (onFail) { onFail(); return; }
       showLoad(false, 'Falha ao baixar a lista (' + esc(err || 'vazia') + ').<br>O servidor pode estar offline ou bloqueando.');
       return;
@@ -1270,7 +1296,7 @@ function init() {
   else bootChain();
   startBridge();
   setTimeout(function () {
-    if (!S.loaded) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
+    if (!S.loaded && !S.fetchingKodular) showLoad(false, 'Não consegui baixar a lista automaticamente.<br>Verifique a internet, aguarde o app enviar,<br>ou use uma opção abaixo.');
   }, TMO_BRIDGE);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, false);
